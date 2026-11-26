@@ -416,6 +416,13 @@ func (c *controller) setNode(name string) {
 		}
 		if err := c.writeArgs(c.config()); err != nil { // the allowed host follows the name
 			log.Printf("saving flags: %v", err)
+		} else if c.svc.status().PID > 0 && !slices.Equal(c.runningArgs(), c.config().voxlArgs(name)) {
+			// voxl started before the node had this name (e.g. before the first login) and would
+			// refuse it; nobody can be viewing under the new name yet, so restart now.
+			log.Printf("node is now %s: restarting voxl to allow it", name)
+			if err := c.restart(false); err != nil {
+				log.Printf("restart for new name: %v", err)
+			}
 		}
 	}
 }

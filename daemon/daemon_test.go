@@ -563,3 +563,21 @@ func TestDefaultHostname(t *testing.T) {
 		t.Fatalf("defaultHostname() = %q", h)
 	}
 }
+
+// voxl started before the first login has no allowed host; once the node has a name it must restart.
+func TestNewNodeNameRestartsVoxl(t *testing.T) {
+	c, s, _ := setup(t)
+	c.setNode("")
+	s.pid = 4242
+	os.WriteFile(c.p.runningArgs(), []byte("--addr=127.0.0.1\n"), 0o600)
+	c.setNode("voxl-m1b.example.ts.net.")
+	if s.starts != 1 {
+		t.Fatalf("starts = %d, want 1", s.starts)
+	}
+	s2 := s.starts
+	os.WriteFile(c.p.runningArgs(), []byte(strings.Join(c.config().voxlArgs("voxl-m1b.example.ts.net"), "\n")+"\n"), 0o600)
+	c.setNode("voxl-m1b.example.ts.net.")
+	if s.starts != s2 {
+		t.Fatal("restarted for the same name")
+	}
+}
