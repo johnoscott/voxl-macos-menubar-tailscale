@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>voxl control</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#17191d;--mut:#5d6470;--line:#d9dde3;--acc:#1c64d1;--on:#1a7f3c;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#121418;--card:#1c1f25;--fg:#eceef2;--mut:#9aa2af;--line:#31363f;--acc:#6ea8ff;--on:#5cc97f;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:24px 16px}
+main{max-width:420px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h1{font-size:15px;margin:0 0 14px;color:var(--mut);font-weight:600}#st{font-size:28px;font-weight:700;margin:0}#st.running{color:var(--on)}#st.failing{color:var(--bad)}
+#sub{color:var(--mut);margin:2px 0 16px;min-height:1.4em}#err{color:var(--bad);overflow-wrap:anywhere}
+.row{display:flex;gap:10px;margin-top:10px}button,a.b{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-weight:600;display:grid;place-items:center;text-decoration:none}
+.p{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--card)!important}button:disabled{opacity:.45}
+label{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut)}select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+[hidden]{display:none!important}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<main><h1>voxl control</h1><p id="st" role="status">…</p><p id="sub"></p><p id="err" role="alert"></p>
+<div class="row"><button id="start" class="p" hidden>Start</button><a id="open" class="b p" href="/" hidden>Open screen</a></div>
+<div class="row"><button id="stop" hidden>Stop</button><button id="restart" hidden>Restart</button></div>
+<label>Stop when nobody watches<select id="auto"><option value="0">Never</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select></label></main>
+<script>
+const $=i=>document.getElementById(i);let busy=false;
+function show(s){const on=s.voxl==='running';$('st').className=s.voxl;$('st').textContent={stopped:'Off',starting:'Starting',running:'On',failing:'Not starting'}[s.voxl]||s.voxl;
+$('sub').textContent=on?(s.viewers===1?'1 viewer':s.viewers+' viewers')+(s.restart_needed?', restart to apply changes':''):s.web_start_blocked?'Starting from the web is blocked on the Mac':'';
+$('err').textContent=s.voxl==='running'||s.voxl==='stopped'?'':s.last_error;
+$('start').hidden=on||s.voxl==='starting';$('start').disabled=s.web_start_blocked;$('open').hidden=!on;$('stop').hidden=s.voxl==='stopped';$('restart').hidden=!on;$('restart').disabled=s.web_start_blocked;
+const a=$('auto'),v=String(s.auto_stop_minutes);if(![...a.options].some(o=>o.value===v))a.add(new Option(v+' min',v));a.value=v}
+async function call(p,body){if(busy)return;busy=true;document.querySelectorAll('button,select').forEach(b=>b.disabled=true);$('err').textContent='';let e='';
+try{const r=await fetch('/_voxl/api/'+p,{method:'POST',headers:{'X-Voxl-Control':'1','Content-Type':'application/json'},body:JSON.stringify(body||{})});if(!r.ok)e=(await r.json().catch(()=>({error:'Request refused'}))).error}catch{e='No connection to the Mac'}
+document.querySelectorAll('button,select').forEach(b=>b.disabled=false);busy=false;await load();if(e)$('err').textContent=e}
+async function load(){try{const r=await fetch('/_voxl/api/state');if(r.ok)show(await r.json())}catch{$('err').textContent='No connection to the Mac'}}
+for(const i of['start','stop','restart'])$(i).onclick=()=>call(i);$('auto').onchange=e=>call('autostop',{minutes:+e.target.value});
+addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>{if(!document.hidden&&!busy)load()},10000);load();
+</script></html>

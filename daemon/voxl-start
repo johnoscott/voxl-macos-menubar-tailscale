@@ -1,0 +1,26 @@
+#!/bin/zsh -f
+# Written by voxl-tsnet; change settings in Voxl Control. launchd runs this, and it becomes voxl.
+# It must stay a script: launched from the signed voxl-tsnet binary, macOS asks for the screen
+# permissions for voxl-tsnet instead of voxl (tested 2026-11-25).
+dir="$HOME/Library/Application Support/voxl-control"
+umask 077
+stop() { print -u2 "voxl-control: $(date +%FT%T) $1, not starting"; exit 0 } # 0: launchd does not retry
+auth=keychain
+[[ -s "$dir/voxl-auth" ]] && auth="$(<"$dir/voxl-auth")"
+if [[ $auth == session ]]; then
+  # Sign-in is Tailscale: voxl gets a random password that only voxl-tsnet reads. voxl's login is
+  # never turned off, because its port can be reached without passing voxl-tsnet.
+  VOXL_PASSWORD="$(/usr/bin/openssl rand -hex 32)"
+  (( ${#VOXL_PASSWORD} == 64 )) || stop "could not make a session secret"
+  print -r -- "$VOXL_PASSWORD" > "$dir/session-secret.tmp" && mv -f "$dir/session-secret.tmp" "$dir/session-secret" || stop "could not save the session secret"
+else
+  VOXL_PASSWORD="$(/usr/bin/security find-generic-password -a "$(/usr/bin/id -un)" -s voxl -w 2>/dev/null)"
+  [[ -n "$VOXL_PASSWORD" ]] || stop "no password in the Keychain"
+fi
+[[ -s "$dir/voxl-args" ]] || stop "no voxl-args file"
+args=("${(@f)$(<"$dir/voxl-args")}")
+print -rl -- "${args[@]}" > "$dir/running-args"
+print -r -- "$auth" > "$dir/running-auth"
+for v in ${(k)parameters[(I)VOXL_*|SELKIES_*]}; do [[ $v == VOXL_PASSWORD ]] || unset "$v"; done
+export VOXL_PASSWORD
+exec "$HOME/.local/bin/voxl" "${args[@]}"
