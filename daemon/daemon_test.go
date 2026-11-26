@@ -581,3 +581,11 @@ func TestNewNodeNameRestartsVoxl(t *testing.T) {
 		t.Fatal("restarted for the same name")
 	}
 }
+
+func TestIsVoxlNode(t *testing.T) {
+	for h, want := range map[string]bool{"voxl-m1b": true, "VOXL-M1MAX3": true, "voxl": true, "voxlx": false, "m1b": false, "switchboard-m1max": false} {
+		if isVoxlNode(h) != want {
+			t.Errorf("isVoxlNode(%q) != %v", h, want)
+		}
+	}
+}

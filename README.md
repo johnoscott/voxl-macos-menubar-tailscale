@@ -20,6 +20,21 @@ Then open the menu bar icon → *Settings…* → *Tailscale* → *Connect* and 
 unless you change it. Signing uses the first *Developer ID Application* identity in your keychain, else ad-hoc; set `SIGN_ID` in
 `Makefile.config` to choose.
 
+## Viewing other Macs
+
+The app is also a viewer. Menu bar → *Connect to* lists the other voxl Macs on the tailnet (nodes named `voxl-…`, from the service's
+`/peers`); *Other Address…* takes a short name (`voxl-m1b`), a full name, or an `https://` address. Each connection is a WebKit window
+the app owns, and they open as **native tabs** (⌘T or the tab bar's + adds one; ⌘N a new window; the Window menu merges, moves and
+shows all tabs). The toolbar's grid button (⇧⌘O) opens **All Connections**: a picture of each open connection, refreshed only when
+that screen changes (voxl's `/wait`, at most one a second, only while the window is open), a *Start voxl* button for one that is off,
+and the voxl Macs not yet open. Click a picture to go to its tab.
+
+- Windows load over this Mac's own Tailscale (the Tailscale app must be connected), so the other Mac sees this Mac's identity.
+- Every open tab is a viewer and keeps that Mac's voxl from auto-stopping. Close the tab to let it stop.
+- With *voxl password* sign-in on the other Mac, the window asks for it once per run (kept in memory only).
+- While a window is open the app has a Dock icon and a main menu; it goes back to menu bar only when they close.
+- `VoxlControl --open voxl-m1b [--open …] [--overview]` opens connections at launch. `VOXL_DEBUG=1` logs tab groups and the page's video state.
+
 ## How it fits together
 
 ```

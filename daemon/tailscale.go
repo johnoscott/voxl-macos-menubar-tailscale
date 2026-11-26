@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -270,4 +271,49 @@ func mayControl(tagged bool, user, self int64, login string, extra []string) boo
 		}
 	}
 	return false
+}
+
+// peer is another Voxl Control node on the tailnet, for the app's Connect menu.
+type peer struct {
+	Name   string `json:"name"` // full DNS name, no trailing dot
+	URL    string `json:"url"`
+	Online bool   `json:"online"`
+	OS     string `json:"os"`
+}
+
+// isVoxlNode says whether a tailnet host name looks like a Voxl Control node ("voxl" or "voxl-…").
+func isVoxlNode(host string) bool {
+	host = strings.ToLower(host)
+	return host == "voxl" || strings.HasPrefix(host, "voxl-")
+}
+
+// peers lists the other voxl nodes this node can see, online first, then by name.
+func (t *tsManager) peers(ctx context.Context) ([]peer, error) {
+	lc := t.client()
+	if lc == nil {
+		return nil, errors.New("not published on Tailscale")
+	}
+	st, err := lc.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []peer{}
+	for _, p := range st.Peer {
+		name := strings.TrimSuffix(p.DNSName, ".")
+		label, _, _ := strings.Cut(name, ".")
+		if name == "" || !isVoxlNode(label) {
+			continue
+		}
+		out = append(out, peer{Name: name, URL: "https://" + name, Online: p.Online, OS: p.OS})
+	}
+	slices.SortFunc(out, func(a, b peer) int {
+		if a.Online != b.Online {
+			if a.Online {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out, nil
 }

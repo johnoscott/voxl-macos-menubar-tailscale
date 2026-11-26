@@ -104,6 +104,10 @@ func sockHandler(c *controller, t *tsManager) http.Handler {
 		reply(w, map[string]string{"url": u}, err)
 	})
 	post("/tailscale/logout", func(r *http.Request) error { return t.logout(r.Context()) })
+	mux.HandleFunc("GET /peers", func(w http.ResponseWriter, r *http.Request) {
+		ps, err := t.peers(r.Context())
+		reply(w, ps, err)
+	})
 	mux.HandleFunc("GET /legacy", func(w http.ResponseWriter, r *http.Request) {
 		u, err := legacyServe(c.config().Port)
 		reply(w, map[string]string{"url": u}, err)

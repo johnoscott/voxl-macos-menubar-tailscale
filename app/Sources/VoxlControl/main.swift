@@ -21,7 +21,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         model.$state.removeDuplicates().sink { [weak self] s in self?.updateIcon(s) }.store(in: &subs)
         model.listen()
+        Connections.shared.model = model
+        Task {
+            await Connections.shared.refreshPeers()
+            // voxl-control --open voxl-m1b [--open …] [--overview]: opens connections at launch (tabs of one window).
+            let args = CommandLine.arguments
+            for (i, a) in args.enumerated() where a == "--open" && i + 1 < args.count {
+                for _ in 0..<20 where model.state == nil { try? await Task.sleep(nanoseconds: 250_000_000) } // our own node name
+                if let u = voxlURL(args[i + 1], ownNode: Connections.shared.ownNode) { Connections.shared.open(u) }
+            }
+            if args.contains("--overview") { Connections.shared.showOverview() }
+        }
     }
+
+    // Main menu actions while windows are open (the app is then a regular app).
+    @objc func showSettings(_ sender: Any?) { openSettings() }
+    @objc func newConnectionWindow(_ sender: Any?) { Connections.shared.askAndOpen(asTab: false) }
+    @objc func showOverview(_ sender: Any?) { Connections.shared.showOverview() }
+    @objc func newWindowForTab(_ sender: Any?) { Connections.shared.askAndOpen(asTab: true) } // ⌘T with no viewer in front
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
         openSettings()
@@ -101,6 +118,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "off": add("Not published on Tailscale")
         default: add(ts.error.isEmpty ? "Tailscale: connecting…" : "Tailscale: " + String(ts.error.prefix(60)))
         }
+        menu.addItem(.separator())
+        let conns = Connections.shared
+        Task { await conns.refreshPeers() } // for the next time the menu opens
+        let online = conns.peers.filter(\.online)
+        add(online.isEmpty ? "Connect to a Mac" : "Connect to")
+        for p in online {
+            let open = conns.viewers.contains { $0.url.host == p.name }
+            add("    " + p.label + (open ? " (open)" : "")) { if let u = URL(string: p.url + "/") { conns.open(u) } }
+        }
+        add("    Other Address…") { conns.askAndOpen() }
+        add(conns.viewers.isEmpty ? "All Connections" : "All Connections (\(conns.viewers.count))") { conns.showOverview() }
         menu.addItem(.separator())
         add("Settings…") { self.openSettings() }
         add("Open Log") { Files.openLog(Files.voxlLog) }
